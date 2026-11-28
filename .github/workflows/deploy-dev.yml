@@ -147,8 +147,26 @@ jobs:
           set -euo pipefail
           ssh -i ~/.ssh/vm_key "${VM_SSH_USER}@${VM_PUBLIC_IP}" bash -s <<'EOF'
             set -euo pipefail
+            # A stopped/restarted VM loses every container k3s was running, but k3s itself can still
+            # be left holding a pod record from before the stop that it believes is mid-termination -
+            # one with no real container behind it anymore, so kubelet can never actually finish
+            # reaping it. kubectl apply alone doesn't touch that stale pod (only the Deployment spec
+            # changes), so "kubectl rollout status" then waits the full --timeout for a termination
+            # that was never going to complete on its own - exactly the "1 old replicas are pending
+            # termination..." -> "timed out waiting for the condition" failure seen after a VM
+            # stop/start. Force-clearing any non-Running pod for this deployment before applying
+            # means the rollout always starts from a clean slate instead of inheriting dead state.
+            sudo kubectl get pods -l app=core-api-gateway --field-selector=status.phase!=Running -o name \
+              | xargs -r sudo kubectl delete --grace-period=0 --force --ignore-not-found
             sudo kubectl apply -f /tmp/k3s-core-api-gateway.yaml
-            sudo kubectl rollout status deployment/core-api-gateway --timeout=180s
+            if ! sudo kubectl rollout status deployment/core-api-gateway --timeout=180s; then
+              echo "::group::Rollout did not finish in time - diagnostics"
+              sudo kubectl get pods -l app=core-api-gateway -o wide
+              sudo kubectl describe deployment/core-api-gateway
+              sudo kubectl get events --sort-by=.lastTimestamp | tail -n 30
+              echo "::endgroup::"
+              exit 1
+            fi
             rm -f /tmp/k3s-core-api-gateway.yaml
           EOF
 
