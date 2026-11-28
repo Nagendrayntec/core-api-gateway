@@ -17,7 +17,7 @@ env:
   AR_REGISTRY: asia-south1-docker.pkg.dev/project-42793aaf-9cb9-4fcd-b69/sample-1
   WIF_PROVIDER: projects/400015992679/locations/global/workloadIdentityPools/github-pool/providers/github-provider
   WIF_SERVICE_ACCOUNT: vmserver-access@project-42793aaf-9cb9-4fcd-b69.iam.gserviceaccount.com
-  VM_PUBLIC_IP: "34.47.170.251"
+  VM_PUBLIC_IP: "34.93.126.83"
   VM_SSH_USER: ghdeploy
   K8S_NAMESPACE: default
   K8S_DEPLOYMENT: core-api-gateway
